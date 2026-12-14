@@ -1,9 +1,15 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { TrendingDown, TrendingUp, Wallet } from 'lucide-react';
+import { AlertTriangle, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { Input } from '@/components/ui/input';
 import { dashboard } from '@/routes';
+
+import ExpensesDonut, { type CategoryTotal } from '@/components/charts/expenses-donut';
+import TrendBars, { type MonthTrend } from '@/components/charts/trend-bars';
+
+import BudgetList, { type Budget } from '@/components/budget-list';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 interface Totals {
     ingresos: number;
@@ -24,6 +30,8 @@ interface Props {
     current: Totals;
     previous: Totals;
     recent: RecentTransaction[];
+    byCategory: CategoryTotal[];
+    trend: MonthTrend[];
 }
 
 const money = (value: number | string) =>
@@ -75,7 +83,8 @@ function StatCard({
     );
 }
 
-export default function Dashboard({ month, current, previous, recent }: Props) {
+export default function Dashboard({ month, current, previous, recent, byCategory, trend, budgets }: Props) {
+    const excedidos = budgets.filter((b) => b.spent > b.budget);
     const changeMonth = (value: string) => {
         router.get(dashboard.url(), { month: value }, { preserveScroll: true, replace: true });
     };
@@ -92,6 +101,16 @@ export default function Dashboard({ month, current, previous, recent }: Props) {
                     </div>
                     <Input type="month" value={month} onChange={(e) => changeMonth(e.target.value)} className="w-auto" />
                 </div>
+
+                {excedidos.length > 0 && (
+                    <Alert variant="destructive">
+                        <AlertTriangle />
+                        <AlertTitle>Presupuesto rebasado</AlertTitle>
+                        <AlertDescription>
+                            Te pasaste en: {excedidos.map((b) => b.name).join(', ')}.
+                        </AlertDescription>
+                    </Alert>
+                )}
 
                 <div className="grid gap-4 md:grid-cols-3">
                     <StatCard
@@ -114,6 +133,23 @@ export default function Dashboard({ month, current, previous, recent }: Props) {
                         icon={<Wallet className="h-5 w-5" />}
                     />
                 </div>
+
+                <div className="grid gap-4 lg:grid-cols-2">
+                    <section className="rounded-xl border p-5">
+                        <h2 className="mb-4 font-semibold">Gastos por categoría</h2>
+                        <ExpensesDonut data={byCategory} />
+                    </section>
+
+                    <section className="rounded-xl border p-5">
+                        <h2 className="mb-4 font-semibold">Últimos 6 meses</h2>
+                        <TrendBars data={trend} />
+                    </section>
+                </div>
+
+                <section className="rounded-xl border p-5">
+                    <h2 className="mb-4 font-semibold">Presupuestos</h2>
+                    <BudgetList budgets={budgets} />
+                </section>
 
                 <section className="rounded-xl border">
                     <div className="flex items-center justify-between border-b px-5 py-4">

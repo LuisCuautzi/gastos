@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+use Carbon\CarbonInterface;
 
 class Category extends Model
 {
@@ -34,4 +36,15 @@ class Category extends Model
     {
         return $this->hasMany(Transaction::class);
     }
+
+    public function spentInMonth(CarbonInterface $month): float
+    {
+        return (float) $this->transactions()
+            ->whereBetween('date', [
+                $month->copy()->startOfMonth()->toDateString(),
+                $month->copy()->endOfMonth()->toDateString(),
+            ])
+            ->sum('amount');
+    }
+
 }

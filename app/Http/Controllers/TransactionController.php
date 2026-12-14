@@ -49,9 +49,9 @@ class TransactionController extends Controller
 
     public function store(TransactionRequest $request): RedirectResponse
     {
-        $request->user()->transactions()->create($request->validated());
+        $transaction = $request->user()->transactions()->create($request->validated());
 
-        return back();
+        return back()->with('warning', $this->budgetWarning($transaction));
     }
 
     public function update(TransactionRequest $request, Transaction $transaction): RedirectResponse
@@ -60,7 +60,33 @@ class TransactionController extends Controller
 
         $transaction->update($request->validated());
 
-        return back();
+        return back()->with('warning', $this->budgetWarning($transaction));
+    }
+
+    /**
+     * Mensaje si con este movimiento se rebasa el presupuesto de su categoría.
+     */
+    private function budgetWarning(Transaction $transaction): ?string
+    {
+        $category = $transaction->category;
+
+        if ($category->type !== 'gasto' || ! $category->monthly_budget) {
+            return null;
+        }
+
+        $spent = $category->spentInMonth($transaction->date);
+        $budget = (float) $category->monthly_budget;
+
+        if ($spent <= $budget) {
+            return null;
+        }
+
+        return sprintf(
+            'Te pasaste del presupuesto de %s: llevas $%s de $%s este mes.',
+            $category->name,
+            number_format($spent, 2),
+            number_format($budget, 2),
+        );
     }
 
     public function destroy(Transaction $transaction): RedirectResponse

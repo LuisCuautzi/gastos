@@ -1,5 +1,5 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { AlertTriangle, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 
 import InputError from '@/components/input-error';
@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import transactionsRoutes from '@/routes/transactions';
 
 type Tipo = 'ingreso' | 'gasto';
@@ -58,6 +59,7 @@ const today = () => {
 export default function TransactionsIndex({ transactions, categories, filters }: Props) {
     const [open, setOpen] = useState(false);
     const [editing, setEditing] = useState<Transaction | null>(null);
+    const flash = usePage().props.flash as { warning: string | null } | undefined;
 
     const form = useForm({
         category_id: '',
@@ -121,6 +123,13 @@ export default function TransactionsIndex({ transactions, categories, filters }:
                         <Plus /> Nuevo movimiento
                     </Button>
                 </div>
+
+                {flash?.warning && (
+                    <Alert variant="destructive">
+                        <AlertTriangle />
+                        <AlertDescription>{flash.warning}</AlertDescription>
+                    </Alert>
+                )}
 
                 {/* Filtros */}
                 <div className="flex flex-wrap gap-3">

@@ -30,6 +30,9 @@ class DashboardController extends Controller
                 ->orderByDesc('id')
                 ->take(5)
                 ->get(),
+            'byCategory' => $this->expensesByCategory($user, $month),
+            'trend' => $this->trend($user, $month),
+            'budgets' => $this->budgets($user, $month),
         ]);
     }
 
@@ -62,4 +65,80 @@ class DashboardController extends Controller
             $month->copy()->endOfMonth()->toDateString(),
         ];
     }
+
+    /**
+     * Gasto del mes por categoría (solo las que tuvieron gasto).
+     */
+    private function expensesByCategory(User $user, Carbon $month): array
+    {
+        $range = $this->range($month);
+
+        return $user->categories()
+            ->where('type', 'gasto')
+            ->withSum(['transactions as total' => fn ($q) => $q->whereBetween('date', $range)], 'amount')
+            ->get()
+            ->filter(fn ($c) => $c->total > 0)
+            ->sortByDesc('total')
+            ->map(fn ($c) => [
+                'name' => $c->name,
+                'color' => $c->color,
+                'total' => (float) $c->total,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Ingresos y gastos de los últimos 6 meses (incluyendo el actual).
+     */
+    private function trend(User $user, Carbon $month): array
+    {
+        $start = $month->copy()->subMonths(5)->startOfMonth();
+
+        $rows = $user->transactions()
+            ->join('categories', 'categories.id', '=', 'transactions.category_id')
+            ->whereBetween('transactions.date', [
+                $start->toDateString(),
+                $month->copy()->endOfMonth()->toDateString(),
+            ])
+            ->selectRaw("DATE_FORMAT(transactions.date, '%Y-%m') as ym, categories.type, SUM(transactions.amount) as total")
+            ->groupBy('ym', 'categories.type')
+            ->get();
+
+        return collect(range(5, 0))
+            ->map(function ($i) use ($month, $rows) {
+                $ym = $month->copy()->subMonths($i)->format('Y-m');
+
+                return [
+                    'month' => $ym,
+                    'ingresos' => (float) $rows->where('ym', $ym)->where('type', 'ingreso')->sum('total'),
+                    'gastos' => (float) $rows->where('ym', $ym)->where('type', 'gasto')->sum('total'),
+                ];
+            })
+            ->all();
+    }
+
+    /**
+     * Presupuesto contra gastado de cada categoría que tiene presupuesto.
+     */
+    private function budgets(User $user, Carbon $month): array
+    {
+        $range = $this->range($month);
+
+        return $user->categories()
+            ->where('type', 'gasto')
+            ->whereNotNull('monthly_budget')
+            ->withSum(['transactions as spent' => fn ($q) => $q->whereBetween('date', $range)], 'amount')
+            ->orderBy('name')
+            ->get()
+            ->map(fn ($c) => [
+                'id' => $c->id,
+                'name' => $c->name,
+                'color' => $c->color,
+                'budget' => (float) $c->monthly_budget,
+                'spent' => (float) ($c->spent ?? 0),
+            ])
+            ->all();
+    }
+
 }
